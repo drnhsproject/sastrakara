@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.7
+
+- Table of contents: `finish-docx.py` now writes estimated, right-aligned page
+  numbers into the TOC field, so the list is readable in any viewer; Word
+  refreshes the fields when it opens the file. `md-to-docx.sh` verifies the
+  result with the new `scripts/check-toc.py` and exits 4 on failure; the
+  target `.docx` is written only after the check passes.
+- Code blocks: fenced code in the technical appendix renders as a light-grey
+  shaded, thin-bordered Consolas 9 pt box that keeps the syntax colors, while
+  inline code stays plain. A template that already defines a `SourceCode`
+  style keeps its own look.
+
 ## 0.1.6
 
 - New "Reply style" block in `SKILL.md`: the reply leads with the answer, with no greeting, announcement or recap; complete short sentences; negations, numbers and units are never shortened; warnings and questions to the user keep full wording. Text saved to files still follows the skill's own file rules.
