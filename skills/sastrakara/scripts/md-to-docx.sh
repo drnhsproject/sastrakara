@@ -16,7 +16,7 @@
 # edited it in Word. Image links are checked (see below) so a document cannot pull
 # local files (for example .env) or remote URLs into the DOCX.
 #
-# Exit codes: 1 usage or missing tool, 2 target exists, 3 unsafe image.
+# Exit codes: 1 usage or missing tool, 2 target exists, 3 unsafe image, 4 TOC check failed.
 set -euo pipefail
 
 SCRIPT_DIRECTORY="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -124,8 +124,10 @@ if ! grep -qE '^toc-title:' "$SOURCE_MARKDOWN"; then
   fi
 fi
 
-PANDOC_TEMP="$(mktemp "${TMPDIR:-/tmp}/sastrakara-XXXXXX.docx")"
-trap 'rm -f "$PANDOC_TEMP"' EXIT
+WORK_TEMP="$(mktemp -d "${TMPDIR:-/tmp}/sastrakara-XXXXXX")"
+PANDOC_TEMP="$WORK_TEMP/pandoc.docx"
+FINAL_TEMP="$WORK_TEMP/output.docx"
+trap 'rm -rf "$WORK_TEMP"' EXIT
 
 pandoc \
   --from "$PANDOC_READER" \
@@ -138,7 +140,15 @@ pandoc \
   -- "$SOURCE_MARKDOWN"
 
 # Cover page and table of contents (see finish-docx.py).
-python3 -I "$SCRIPT_DIRECTORY/finish-docx.py" "$PANDOC_TEMP" "$SOURCE_MARKDOWN" "$TARGET_DOCX"
+python3 -I "$SCRIPT_DIRECTORY/finish-docx.py" "$PANDOC_TEMP" "$SOURCE_MARKDOWN" "$FINAL_TEMP" --template "$REFERENCE_DOCX"
+
+if ! TOC_CHECK_OUTPUT="$(python3 -I "$SCRIPT_DIRECTORY/check-toc.py" "$FINAL_TEMP" 2>&1)"; then
+  printf '%s\n' "$TOC_CHECK_OUTPUT" >&2
+  echo "✗ Table of contents check failed for $TARGET_DOCX" >&2
+  exit 4
+fi
+
+mv -- "$FINAL_TEMP" "$TARGET_DOCX"
 
 echo "✓ $TARGET_DOCX"
 echo "  template: $REFERENCE_DOCX"

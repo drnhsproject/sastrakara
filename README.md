@@ -98,7 +98,10 @@ To use your organisation's look:
    git repository.
 2. In Word, change the styles: `Title`, `Subtitle`, `Author`, `Heading 1` to
    `Heading 3`, `Body Text`, `First Paragraph`, `Compact` (lists and table
-   cells), `Table`, plus header, footer and page size.
+   cells), `Table`, plus header, footer and page size. Fenced code blocks in the
+   technical appendix get a light-grey shaded, thin-bordered Consolas 9 pt box
+   with syntax colors by default while inline code stays plain; define a
+   `SourceCode` paragraph style in your own `reference.docx` to override it.
 3. Regenerate the documents that were never edited by hand:
    `bash skills/sastrakara/scripts/md-to-docx.sh <file.md> --force`.
 
@@ -124,8 +127,10 @@ field on one line: the cover reads simple `key: value` lines, not multi-line YAM
 labels are in Indonesian or English according to `lang`; other languages get
 English labels.
 
-When Word opens a generated file it may ask to update fields. Answer yes: that
-fills in the page numbers of the table of contents.
+Generated DOCX files carry estimated right-aligned page numbers in the table of
+contents so they are readable in any viewer, verified automatically after
+conversion (`check-toc.py`, exit 4 on failure). When Word opens a generated file
+it may ask to update fields. Answer yes: that refreshes the exact page numbers.
 
 ## Layout
 
@@ -134,7 +139,7 @@ skills/sastrakara/
   SKILL.md       flow, accuracy guard, reader check
   references/    voice-id.md, voice-en.md: phrasing, fixed strings, check examples
   assets/        document-skeleton.id.md, document-skeleton.en.md, reference.docx
-  scripts/       md-to-docx.sh, check-images.py, finish-docx.py,
+  scripts/       md-to-docx.sh, check-images.py, check-toc.py, finish-docx.py,
                  settle-facts.py, lint-doc.py, update-index.py
 ```
 

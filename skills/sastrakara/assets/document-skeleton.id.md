@@ -68,3 +68,10 @@ yang berkurang, pekerjaan apa yang jadi lebih cepat.
 
 - Rujukan berkas: `path/ke/berkas` (baris …)
 - Catatan teknis lain yang mendukung isi dokumen.
+
+Tulis potongan kode sumber, perintah CLI, dan cuplikan konfigurasi atau payload di
+bagian ini dengan blok kode berlabel bahasa:
+
+```bash
+# Contoh perintah CLI atau potongan kode terkait topik
+```

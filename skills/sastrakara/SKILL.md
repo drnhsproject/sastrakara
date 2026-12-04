@@ -126,6 +126,9 @@ thing in every row.
 - **No code, file paths or internal identifiers in the main body.** They belong only in the
   technical appendix, which opens with the sentence in the voice reference. A name the
   reader would type or see (a command, a product, a report title) is not internal: use it.
+  Inside the technical appendix, write source code excerpts, CLI commands, and
+  configuration or payload snippets in language-tagged fenced code blocks (```` ```lang ````),
+  while keeping file references (`file:line`) and variable tables as lists or tables.
 - **Keep the product's own vocabulary** exactly as users see it, on screen or in the
   tool's output, and explain each term once. If the screen has a typo, write the word correctly in prose and note the
   on-screen spelling in the limits section.
@@ -214,7 +217,10 @@ Rules for the check itself:
    same topic: update it; different topic: suffix `-v2`. Say which.
 3. DOCX: run the converter. It refuses to overwrite an existing `.docx` (exit 2), because
    the user may have edited it in Word. Then ask: overwrite with `--force`, save as `-v2`,
-   or keep the existing file. Never pass `--force` unasked. If `pandoc` or `python3` is
+   or keep the existing file. Never pass `--force` unasked. The converter also verifies
+   table-of-contents page numbers after conversion and exits 4 if any entry is empty,
+   out of order, or missing a heading bookmark (skipped when the document has no Level 1
+   or Level 2 headings). If `pandoc` or `python3` is
    missing, leave the `.md` in place and tell the user what to install.
 4. Add or update the row in the index with `python3 -I scripts/update-index.py <docs>
    <file.md> --readers "<readers>" --status draft|docx|manual`. It writes the row in the
@@ -235,7 +241,10 @@ Rules for the check itself:
 ## Style template
 
 The look comes from the style template in the Step 0 table: styles, header, footer and
-page setup, not its page content. The cover is built from front matter (`organization`,
+page setup, not its page content. Fenced code blocks render as a light-grey shaded,
+thin-bordered Consolas 9 pt box (preserving syntax colors and leaving inline code plain)
+unless the active template already defines a `SourceCode` paragraph style. The cover is
+built from front matter (`organization`,
 `prepared_for`, `version`, `status`, `reviewer`, one line each); `cover: false` turns it
 off. After a template change, regenerate only documents that were never edited by hand.
 

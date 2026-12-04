@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
-"""finish-docx.py: add to a pandoc DOCX the two things pandoc leaves out.
+"""finish-docx.py: add to a pandoc DOCX cover, page-numbered TOC, and code-block box.
 
-Usage: finish-docx.py <pandoc.docx> <source.md> <output.docx>
+Usage: finish-docx.py <pandoc.docx> <source.md> <output.docx> [--template <file.docx>]
 
   * Cover page. Title and subtitle stay as pandoc wrote them (so they follow the
     template's Title and Subtitle styles). The author and date lines are replaced by
     the organisation, the recipient and a small version table, then a page break.
     Set `cover: false` in the front matter to keep pandoc's plain title block.
   * Table of contents. pandoc writes an empty field that only Word can fill. This
-    script writes the entries itself, each one a link to its heading, so the list is
-    readable in any viewer. Word fills in the page numbers when the file is opened.
+    script writes the entries itself, each one a link to its heading with an
+    estimated page number (standard library only) so the list is readable in any
+    viewer. Word refreshes the exact page numbers when the file is opened.
+  * Code blocks. Fenced code blocks (`SourceCode`) get a light-grey shaded,
+    thin-bordered, single-spaced Consolas 9 pt box (preserving syntax token colors
+    and leaving inline code plain) unless `--template` already defines `SourceCode`.
 
 Everything else (fonts, colours, headings, tables, header, footer, paper size) comes
 from the reference template pandoc was given. Standard library only.
@@ -17,11 +21,12 @@ from the reference template pandoc was given. Standard library only.
 Front-matter keys read here: title, subtitle, author, date, lang, organization,
 prepared_for, version, status, reviewer, cover.
 """
+import argparse
 import os
 import re
 import sys
 import zipfile
-from html import escape
+from html import escape, unescape
 
 LABELS = {
     "id": {
@@ -118,6 +123,16 @@ def build_cover(document, meta, labels):
     return document[:end] + cover + document[end:]
 
 
+AVERAGE_CHARACTER_WIDTH = 0.475  # of the font size, Calibri running text
+WRAP_EFFICIENCY = 0.96  # words are not split mid-word, so lines fill a little less
+LINE_HEIGHT_FACTOR = 1.22  # Calibri single line spacing
+DEFAULT_LINE_SPACING = 1.2
+LIST_INDENT_POINTS = 28
+TABLE_CELL_PADDING_POINTS = 8.5  # 80 twips top and bottom plus the border
+TABLE_MINIMUM_COLUMN_WEIGHT = 6
+TABLE_MAXIMUM_COLUMN_WEIGHT = 46
+
+
 def text_width(document):
     """Printable width in twentieths of a point, for the right-aligned page numbers."""
     size = re.search(r'<w:pgSz[^>]*\bw:w="(\d+)"', document)
@@ -131,7 +146,215 @@ def text_width(document):
     return int(size.group(1)) - int(left.group(1)) - int(right.group(1))
 
 
-def build_table_of_contents(document):
+def read_page_geometry(document):
+    """Printable text width and height in points from page size and margins."""
+    size = re.search(r"<w:pgSz\b[^>]*>", document)
+    w_match = re.search(r'\bw:w="(\d+)"', size.group(0)) if size else None
+    h_match = re.search(r'\bw:h="(\d+)"', size.group(0)) if size else None
+    width = int(w_match.group(1)) if w_match else 11906
+    height = int(h_match.group(1)) if h_match else 16838
+    margins = re.search(r"<w:pgMar\b[^>]*>", document)
+
+    def margin(name, default):
+        found = re.search(rf'\bw:{name}="(\d+)"', margins.group(0)) if margins else None
+        return int(found.group(1)) if found else default
+
+    usable_width = (width - margin("left", 1440) - margin("right", 1440)) / 20
+    usable_height = (height - margin("top", 1440) - margin("bottom", 1440)) / 20
+    return max(72.0, usable_width), max(72.0, usable_height)
+
+
+def doc_defaults(styles):
+    """Return (default_font_size_pt, line_spacing_multiplier) from word/styles.xml."""
+    block_match = re.search(r"<w:docDefaults>.*?</w:docDefaults>", styles, re.S)
+    block = block_match.group(0) if block_match else ""
+    sz = re.search(r'<w:sz\b[^>]*\bw:val="(\d+)"', block)
+    default_size = int(sz.group(1)) / 2 if sz else 11.0
+    spacing = re.search(r"<w:spacing\b[^>]*>", block)
+    line_spacing = DEFAULT_LINE_SPACING
+    if spacing:
+        line_attr = re.search(r'\bw:line="(\d+)"', spacing.group(0))
+        rule_attr = re.search(r'\bw:lineRule="([^"]+)"', spacing.group(0))
+        if line_attr and (not rule_attr or rule_attr.group(1) == "auto"):
+            line_spacing = int(line_attr.group(1)) / 240
+    return default_size, line_spacing
+
+
+def style_spacing(styles, style_id, default_before, default_after, default_size):
+    """Read before/after spacing and font size in points for a named paragraph style."""
+    found = re.search(rf'<w:style [^>]*w:styleId="{re.escape(style_id)}".*?</w:style>', styles, re.S)
+    block = found.group(0) if found else ""
+    before = re.search(r'<w:spacing[^>]*\bw:before="(\d+)"', block)
+    after = re.search(r'<w:spacing[^>]*\bw:after="(\d+)"', block)
+    size = re.search(r'<w:sz\b[^>]*\bw:val="(\d+)"', block)
+    return (
+        int(before.group(1)) / 20 if before else default_before,
+        int(after.group(1)) / 20 if after else default_after,
+        int(size.group(1)) / 2 if size else default_size,
+    )
+
+
+def visible_text(block):
+    return unescape("".join(re.findall(r"<w:t(?: [^>]*)?>(.*?)</w:t>", block, re.S)))
+
+
+def wrapped_lines(character_count, font_size, width, character_width=AVERAGE_CHARACTER_WIDTH):
+    characters_per_line = max(1, int(width * WRAP_EFFICIENCY / (font_size * character_width)))
+    return max(1, -(-character_count // characters_per_line))
+
+
+def paragraph_metrics(block, width, styles, default_size, line_spacing):
+    """Return (height, space_before, space_after, line_height, line_count, keep_with_next)."""
+    heading = re.search(r'<w:pStyle w:val="Heading([12])"', block)
+    pstyle = re.search(r'<w:pStyle w:val="([^"]+)"', block)
+    style_name = pstyle.group(1) if pstyle else ""
+    if heading:
+        lvl = heading.group(1)
+        before, after, size = style_spacing(
+            styles, f"Heading{lvl}", 18 if lvl == "1" else 8, 4, 20 if lvl == "1" else 16
+        )
+    else:
+        lookup_style = "BodyText" if style_name == "FirstParagraph" else style_name
+        st_before, st_after, st_size = (
+            style_spacing(styles, lookup_style, 0, 8, default_size)
+            if lookup_style
+            else (0, 8, default_size)
+        )
+        spacing_before = re.search(r'<w:spacing[^>]*\bw:before="(\d+)"', block)
+        spacing_after = re.search(r'<w:spacing[^>]*\bw:after="(\d+)"', block)
+        run_size = re.search(r'<w:sz\b[^>]*\bw:val="(\d+)"', block)
+        before = int(spacing_before.group(1)) / 20 if spacing_before else st_before
+        after = int(spacing_after.group(1)) / 20 if spacing_after else st_after
+        size = int(run_size.group(1)) / 2 if run_size else st_size
+    line_height = size * LINE_HEIGHT_FACTOR * line_spacing
+    keep_next = bool(heading) or bool(
+        re.search(r'<w:keepNext(?:\s+w:val="(?:1|true|on)")?\s*/>', block)
+    )
+    drawing = re.search(r'<wp:extent cx="\d+" cy="(\d+)"', block)
+    if drawing:
+        return int(drawing.group(1)) / 12700, before, after, line_height, 1, keep_next
+    if style_name == "SourceCode":
+        code_line_height = 9 * LINE_HEIGHT_FACTOR
+        segments = re.split(r"<w:br\s*/>", block)
+        lines = sum(
+            wrapped_lines(len(visible_text(segment)), 9, max(20.0, width - 14), character_width=0.55)
+            for segment in segments
+        )
+        return lines * code_line_height + 10, before, after, code_line_height, lines, keep_next
+    usable = max(20.0, width - (LIST_INDENT_POINTS if "<w:numPr>" in block else 0))
+    lines = wrapped_lines(len(visible_text(block)), size, usable)
+    return lines * line_height, before, after, line_height, lines, keep_next
+
+
+def table_rows(block, width, line_spacing):
+    """Return (row heights, header height) for one table, columns sized by content."""
+    rows = re.findall(r"<w:tr>.*?</w:tr>", block, re.S)
+    cells = [re.findall(r"<w:tc>.*?</w:tc>", row, re.S) for row in rows]
+    columns = max((len(row) for row in cells), default=1)
+    weights = [TABLE_MINIMUM_COLUMN_WEIGHT] * columns
+    for row in cells:
+        for index, cell in enumerate(row):
+            longest = max((len(word) for word in visible_text(cell).split()), default=0)
+            weights[index] = max(weights[index], min(TABLE_MAXIMUM_COLUMN_WEIGHT, longest + 4))
+    total = sum(weights)
+    heights = []
+    for row in cells:
+        tallest = 1
+        for index, cell in enumerate(row):
+            size_match = re.search(r'<w:sz\b[^>]*\bw:val="(\d+)"', cell)
+            size = int(size_match.group(1)) / 2 if size_match else 10
+            column_width = max(20.0, width * weights[index] / total - 10)
+            lines = sum(
+                wrapped_lines(len(visible_text(p)), size, column_width)
+                for p in (re.findall(r"<w:p>.*?</w:p>", cell, re.S) or [cell])
+            )
+            tallest = max(tallest, lines * size * LINE_HEIGHT_FACTOR * line_spacing)
+        heights.append(tallest + TABLE_CELL_PADDING_POINTS)
+    has_header = bool(rows) and "<w:tblHeader" in rows[0]
+    return heights, (heights[0] if has_header else 0)
+
+
+def estimate_heading_pages(document, entry_count, styles, has_cover=True):
+    """Estimated page number of each Heading 1/2 in document order."""
+    usable_width, page_height = read_page_geometry(document)
+    default_size, line_spacing = doc_defaults(styles)
+    sdt_start = document.find("<w:sdt>")
+    sdt_end = document.find("</w:sdt>")
+    body = document[sdt_end + len("</w:sdt>"):] if sdt_end >= 0 else document
+    blocks = re.findall(r"<w:tbl>.*?</w:tbl>|<w:p>.*?</w:p>", body, re.S)
+    contents_height = 54 + entry_count * 16.0
+    if has_cover:
+        toc_pages = max(1, -(-int(contents_height) // int(page_height)))
+        page = 1 + toc_pages + 1  # cover, contents, then body
+    else:
+        pre_toc = document[:sdt_start] if sdt_start >= 0 else ""
+        pre_blocks = re.findall(r"<w:tbl>.*?</w:tbl>|<w:p>.*?</w:p>", pre_toc, re.S)
+        pre_toc_height = 0.0
+        for block in pre_blocks:
+            if block.startswith("<w:tbl>"):
+                heights, _ = table_rows(block, usable_width, line_spacing)
+                pre_toc_height += sum(heights) + 6
+            else:
+                h, bef, aft, _, _, _ = paragraph_metrics(
+                    block, usable_width, styles, default_size, line_spacing
+                )
+                pre_toc_height += (bef if pre_toc_height > 0 else 0) + h + aft
+        toc_pages = max(1, -(-int(pre_toc_height + contents_height) // int(page_height)))
+        page = toc_pages + 1
+    position = 0.0
+    pages = []
+    index = 0
+    while index < len(blocks):
+        block = blocks[index]
+        index += 1
+        if block.startswith("<w:tbl>"):
+            rows = re.findall(r"<w:tr>.*?</w:tr>", block, re.S)
+            heights, header = table_rows(block, usable_width, line_spacing)
+            for row_xml, height in zip(rows, heights):
+                if position + height > page_height and position > 0:
+                    page += 1
+                    position = header
+                for _ in re.findall(
+                    r'<w:p>\s*<w:pPr>\s*<w:pStyle w:val="Heading[12]"\s*/>.*?</w:p>',
+                    row_xml,
+                    re.S,
+                ):
+                    pages.append(page)
+                position += height
+            position += 6
+            continue
+        height, before, after, line_height, lines, keep_next = paragraph_metrics(
+            block, usable_width, styles, default_size, line_spacing
+        )
+        if position == 0:
+            before = 0  # space before is dropped at the top of a page
+        needed = before + height + after
+        if keep_next and index < len(blocks) and not blocks[index].startswith("<w:tbl>"):
+            next_height, next_before, _, _, _, _ = paragraph_metrics(
+                blocks[index], usable_width, styles, default_size, line_spacing
+            )
+            needed += next_before + min(next_height, 2 * line_height)
+        if position + needed > page_height and position > 0:
+            fits = int((page_height - position - before) // line_height)
+            if lines >= 4 and fits >= 2 and lines - fits >= 2 and not keep_next:
+                page += 1
+                position = (lines - fits) * line_height + after  # widow control: 2 lines minimum each side
+                if re.search(r'<w:pStyle w:val="Heading[12]"', block):
+                    pages.append(page - 1)
+                continue
+            page += 1
+            position = 0.0
+            before = 0
+        if re.search(r'<w:pStyle w:val="Heading[12]"', block):
+            pages.append(page)
+        position += before + height + after
+        if 'w:type="page"' in block:
+            page += 1
+            position = 0.0
+    return pages
+
+
+def build_table_of_contents(document, styles="", has_cover=True):
     """Bookmark every Heading 1/2 and replace pandoc's empty TOC field with real entries."""
     if "<w:sdt>" not in document:
         return document
@@ -157,6 +380,10 @@ def build_table_of_contents(document):
     if not entries:
         return document
 
+    pages = estimate_heading_pages(document, len(entries), styles, has_cover=has_cover)
+    if len(pages) != len(entries):
+        pages = [""] * len(entries)
+
     tab = f'<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="{text_width(document)}"/></w:tabs>'
     paragraphs = []
     for index, (level, text, name) in enumerate(entries):
@@ -170,10 +397,12 @@ def build_table_of_contents(document):
             else ""
         )
         tail = '<w:r><w:fldChar w:fldCharType="end"/></w:r>' if index == len(entries) - 1 else ""
+        cached = f"<w:r>{run}<w:t>{pages[index]}</w:t></w:r>" if pages[index] != "" else ""
         page_number = (
             f'<w:r>{run}<w:fldChar w:fldCharType="begin"/></w:r>'
             f'<w:r>{run}<w:instrText xml:space="preserve"> PAGEREF {name} \\h </w:instrText></w:r>'
             f'<w:r>{run}<w:fldChar w:fldCharType="separate"/></w:r>'
+            f"{cached}"
             f'<w:r>{run}<w:fldChar w:fldCharType="end"/></w:r>'
         )
         paragraphs.append(
@@ -195,11 +424,70 @@ def build_table_of_contents(document):
     return re.sub(r"<w:sdt>.*?</w:sdt>", lambda _: sdt, document, count=1, flags=re.S)
 
 
+CODE_FONT = '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas" w:eastAsia="Consolas"/>'
+CODE_BLOCK_RUN = CODE_FONT + '<w:sz w:val="18"/><w:szCs w:val="18"/>'
+CODE_BLOCK_PPR = (
+    '<w:pStyle w:val="SourceCode"/>'
+    + "<w:pBdr>"
+    + "".join(
+        f'<w:{side} w:val="single" w:sz="4" w:space="4" w:color="BFBFBF"/>'
+        for side in ("top", "left", "bottom", "right")
+    )
+    + "</w:pBdr>"
+    + '<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>'
+    + '<w:spacing w:before="60" w:after="200" w:line="240" w:lineRule="auto"/>'
+    + '<w:ind w:left="140" w:right="140"/><w:jc w:val="left"/>'
+)
+
+
+def template_defines_source_code(template_path):
+    """True when the reference template already defines a SourceCode paragraph style."""
+    if not template_path:
+        return False
+    with zipfile.ZipFile(template_path) as archive:
+        if "word/styles.xml" not in archive.namelist():
+            return False
+        styles = archive.read("word/styles.xml").decode("utf8")
+    return bool(re.search(r'<w:style\b[^>]*\bw:styleId="SourceCode"', styles))
+
+
+def style_code_blocks(document):
+    """Style fenced code blocks as a shaded Consolas 9 pt box, keeping SourceCode pStyle and syntax tokens."""
+
+    def block(match):
+        text = re.sub(
+            r"<w:pPr>.*?</w:pPr>",
+            f"<w:pPr>{CODE_BLOCK_PPR}</w:pPr>",
+            match.group(0),
+            count=1,
+            flags=re.S,
+        )
+        text = re.sub(
+            r"(<w:rPr>\s*(?:<w:rStyle [^>]*/>)?)",
+            lambda found: found.group(1) + CODE_BLOCK_RUN,
+            text,
+        )
+        return re.sub(r"<w:r>(?!\s*<w:rPr>)", f"<w:r><w:rPr>{CODE_BLOCK_RUN}</w:rPr>", text)
+
+    return re.sub(
+        r'<w:p>\s*<w:pPr>\s*<w:pStyle w:val="SourceCode"\s*/>.*?</w:p>',
+        block,
+        document,
+        flags=re.S,
+    )
+
+
 def main():
-    if len(sys.argv) != 4:
-        sys.exit("✗ Usage: finish-docx.py <pandoc.docx> <source.md> <output.docx>")
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("pandoc", nargs="?")
+    parser.add_argument("source", nargs="?")
+    parser.add_argument("output", nargs="?")
+    parser.add_argument("--template")
+    args, extra = parser.parse_known_args()
+    if extra or not (args.pandoc and args.source and args.output):
+        sys.exit("✗ Usage: finish-docx.py <pandoc.docx> <source.md> <output.docx> [--template <file.docx>]")
     pandoc_path, source_path, output_path = (
-        os.path.realpath(arg) for arg in sys.argv[1:4]
+        os.path.realpath(arg) for arg in (args.pandoc, args.source, args.output)
     )
     if not (os.path.isfile(pandoc_path) and pandoc_path.lower().endswith(".docx")):
         sys.exit(f"✗ not a .docx file: {pandoc_path}")
@@ -207,6 +495,9 @@ def main():
         sys.exit(f"✗ not a .md file: {source_path}")
     if not output_path.lower().endswith(".docx"):
         sys.exit(f"✗ output must end in .docx: {output_path}")
+    template_path = os.path.realpath(args.template) if args.template else None
+    if template_path and not (os.path.isfile(template_path) and template_path.lower().endswith(".docx")):
+        sys.exit(f"✗ not a .docx template: {template_path}")
     meta = read_front_matter(source_path)
     if not meta.get("title"):
         sys.exit("✗ front matter has no title")
@@ -217,9 +508,13 @@ def main():
         parts = {name: source.read(name) for name in source.namelist()}
 
     document = parts["word/document.xml"].decode("utf8")
-    if meta.get("cover", "true").lower() not in ("false", "no", "off"):
+    styles = parts.get("word/styles.xml", b"").decode("utf8")
+    has_cover = meta.get("cover", "true").lower() not in ("false", "no", "off")
+    if has_cover:
         document = build_cover(document, meta, labels)
-    document = build_table_of_contents(document)
+    if not template_defines_source_code(template_path):
+        document = style_code_blocks(document)
+    document = build_table_of_contents(document, styles, has_cover=has_cover)
     parts["word/document.xml"] = document.encode("utf8")
 
     with zipfile.ZipFile(output_path, "w", zipfile.ZIP_DEFLATED) as target:

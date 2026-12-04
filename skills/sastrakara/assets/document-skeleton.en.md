@@ -68,3 +68,10 @@ smaller, which job gets faster.
 
 - File references: `path/to/file` (line …)
 - Other technical notes that support the document.
+
+Write source code excerpts, CLI commands, and configuration or payload snippets here
+inside language-tagged fenced code blocks:
+
+```bash
+# Example CLI command or source excerpt for this topic
+```
