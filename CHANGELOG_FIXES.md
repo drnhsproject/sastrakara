@@ -1,0 +1,37 @@
+# Changelog of Fixes
+
+### Fix #3 — `check-toc.py` rejected valid page numbers when `<w:tabs/>` sat inside a PAGEREF slice: regex matched `<w:t` inside `<w:tabs>`
+| | |
+|---|---|
+| Date | 2026-12-04 |
+| Files | `skills/sastrakara/scripts/check-toc.py` |
+| Problem | With a `<w:tabs/>` between `separate` and the result run, the checker extracted `'<w:r><w:t>9'` and rejected it as non-numeric (exit 1) on a valid document. |
+| Root cause | The result regex `<w:t[^>]*>(.*?)</w:t>` has no boundary after `<w:t`, so any tag starting with that prefix (such as `<w:tabs/>`) matches as the opening tag and swallows markup up to `</w:t>`. |
+| Fix | Replaced the pattern with `<w:t(?:\s[^>]*)?>(.*?)</w:t>`, matching only `<w:t` or `<w:t ...>` (same pattern `finish-docx.py` uses). |
+| Verification | `<w:tabs/>` before `<w:t>3</w:t>` now passes (rc=0); empty page numbers are still rejected (rc=1) (`FIXED-VERIFIED` 2026-12-04 15:13). |
+| Lesson | Regex over XML: anchor tag names with `\s` or `>`, or sibling prefixes of the same name will match. |
+| Log keywords | `<w:tabs/> no longer breaks page number parsing` |
+
+### Fix #2 — Headings inside table cells lost their TOC page numbers: estimator and bookmarker disagreed about `<w:tbl>`
+| | |
+|---|---|
+| Date | 2026-12-04 |
+| Files | `skills/sastrakara/scripts/finish-docx.py` |
+| Problem | A Heading 1/2 inside a Pandoc grid-table cell cleared every cached TOC page number, so the conversion failed with exit 4. |
+| Root cause | `build_table_of_contents` bookmarks Heading 1/2 paragraphs anywhere in `document.xml`, including inside `<w:tbl>` cells, while `estimate_heading_pages` consumed whole `<w:tbl>` blocks without recording nested headings, so `len(pages) != len(entries)` and all numbers were cleared. |
+| Fix | Inside the `<w:tbl>` branch, pair each `<w:tr>` with its computed height and append the current `page` for every nested `Heading[12]` paragraph, matching document order. |
+| Verification | Grid-table heading: rc=0, pages `[3, 3]`, XML valid; edge with a `##` heading in a table cell: rc=0 (`FIXED-VERIFIED` 2026-12-04 15:13); multi-row table green with `[3, 5]`. |
+| Lesson | Two passes over the same XML must agree on which blocks count; check both ends when one pass sees more. |
+| Log keywords | `grid-table headings get page numbers` |
+
+### Fix #1 — `md-to-docx.sh` leaves a broken `.docx` on exit 4: wrote to the target before TOC verification
+| | |
+|---|---|
+| Date | 2026-12-04 |
+| Files | `skills/sastrakara/scripts/md-to-docx.sh` |
+| Problem | A TOC check failure (exit 4) left a defective `.docx` on disk; the next run without `--force` aborted with exit 2. |
+| Root cause | `md-to-docx.sh` passed `"$TARGET_DOCX"` straight to `finish-docx.py` before running `check-toc.py`, so any failed check left the defective file in place. |
+| Fix | The finished file is written to a second temp file in a `mktemp -d` work dir; the target is created only by `mv -- "$FINAL_TEMP" "$TARGET_DOCX"` after `check-toc.py` passes. |
+| Verification | Forced exit 4 leaves no `.docx` on disk (`FIXED-VERIFIED` 2026-12-04 15:13); `--force` kept the original bytes `b'ORIG'`; retry after fixing the source: rc=0, file written. |
+| Lesson | Never write to the user's target before the check that decides whether it is valid. |
+| Log keywords | `rc 4 leaves no .docx`, `--force keeps original` |
