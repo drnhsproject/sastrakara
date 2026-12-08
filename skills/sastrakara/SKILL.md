@@ -19,7 +19,7 @@ before reading or running them. Everything else is in the user's project.
 - Write complete sentences of at most 20 words, one idea each. Plain wording beats a short fragment.
 - Never shorten a negation (not, never, no, only, except), a number, or a unit.
 - Quote code, commands, paths and error text exactly.
-- Between tool calls say nothing, except one line per phase and one line with the result.
+- Keep progress updates between tool calls brief: at most one short line per phase and one line with the result.
 - Use full, careful wording for security warnings, irreversible or data-destroying actions, steps whose order matters, and any question or option list for the user, within this skill's own length limits for options.
 - Text saved to a file (plans, reports, commits, docs) follows this skill's own file rules, not this block.
 - Before sending, delete a first sentence that announces and a last sentence that recaps.
@@ -41,7 +41,7 @@ No topic: ask what to document and offer the document set as options.
 
 ## Step 0: Settle the project facts
 
-Do this once per session, quietly, before anything else.
+Do this once per session before anything else.
 
 Run `python3 -I scripts/settle-facts.py [--out <folder>] [--lang <code>]` from the project
 root. It prints `docs`, `lang`, `skeleton`, `template`, `voice`, `commit` and `dirty`, which
