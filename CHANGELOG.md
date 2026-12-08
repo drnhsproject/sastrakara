@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.8
+
+- Section numbering: `finish-docx.py` prepends hierarchical decimal numbers
+  (`1`, `1.1`, `1.1.1`) to Level 1–3 headings in DOCX and matching Level 1–2
+  entries in the Table of Contents while keeping Markdown headings and the
+  Technical Appendix (plus its subheadings) unnumbered; `check-toc.py`
+  verifies the numbering rules.
+- Diagrams and folder trees: `lint-doc.py` permits diagram fences (`mermaid`,
+  `dot`, `graphviz`, `plantuml`, `d2`, `diagram`) and `tree`/`folder` fences in
+  the main body while preserving secret scanning and programming code-block
+  rejection. `render-diagrams.py` renders `mermaid` (`mmdc`) and `dot` blocks
+  to landscape orthogonal PNGs (failing with exit 5 on syntax errors, or
+  warning and falling back to styled monospace boxes when missing); `SKILL.md`,
+  voice references, and skeletons add authoring rules.
+- Image validation and fit: `check-images.py` rejects empty or corrupted
+  PNG/JPEG files (exit 3), and `finish-docx.py` scales oversized embedded
+  images proportionally to fit printable page bounds.
+
 ## 0.1.7
 
 - Table of contents: `finish-docx.py` now writes estimated, right-aligned page
