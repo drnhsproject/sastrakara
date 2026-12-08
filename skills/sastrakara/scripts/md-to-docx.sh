@@ -16,7 +16,7 @@
 # edited it in Word. Image links are checked (see below) so a document cannot pull
 # local files (for example .env) or remote URLs into the DOCX.
 #
-# Exit codes: 1 usage or missing tool, 2 target exists, 3 unsafe image, 4 TOC check failed.
+# Exit codes: 1 usage or missing tool, 2 target exists, 3 unsafe image, 4 TOC check failed, 5 diagram rendering failed.
 set -euo pipefail
 
 SCRIPT_DIRECTORY="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -125,19 +125,22 @@ if ! grep -qE '^toc-title:' "$SOURCE_MARKDOWN"; then
 fi
 
 WORK_TEMP="$(mktemp -d "${TMPDIR:-/tmp}/sastrakara-XXXXXX")"
+RENDERED_MARKDOWN="$WORK_TEMP/rendered.md"
 PANDOC_TEMP="$WORK_TEMP/pandoc.docx"
 FINAL_TEMP="$WORK_TEMP/output.docx"
 trap 'rm -rf "$WORK_TEMP"' EXIT
+
+python3 -I "$SCRIPT_DIRECTORY/render-diagrams.py" "$SOURCE_MARKDOWN" "$WORK_TEMP" "$RENDERED_MARKDOWN"
 
 pandoc \
   --from "$PANDOC_READER" \
   --to docx \
   --reference-doc="$REFERENCE_DOCX" \
-  --resource-path="$SOURCE_DIRECTORY" \
+  --resource-path="$WORK_TEMP:$SOURCE_DIRECTORY" \
   --toc --toc-depth=2 \
   "${TOC_TITLE_ARGUMENTS[@]}" \
   --output "$PANDOC_TEMP" \
-  -- "$SOURCE_MARKDOWN"
+  -- "$RENDERED_MARKDOWN"
 
 # Cover page and table of contents (see finish-docx.py).
 python3 -I "$SCRIPT_DIRECTORY/finish-docx.py" "$PANDOC_TEMP" "$SOURCE_MARKDOWN" "$FINAL_TEMP" --template "$REFERENCE_DOCX"

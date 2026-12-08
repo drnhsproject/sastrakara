@@ -123,12 +123,21 @@ thing in every row.
 - **Everyday analogies** for flows: one per concept, never forced.
 - **Show, don't list jargon.** Prefer a small table or numbered steps to paragraphs of
   technical detail.
-- **No code, file paths or internal identifiers in the main body.** They belong only in the
+- **No code, bare file paths, or internal identifiers in main-body prose.** They belong in the
   technical appendix, which opens with the sentence in the voice reference. A name the
   reader would type or see (a command, a product, a report title) is not internal: use it.
   Inside the technical appendix, write source code excerpts, CLI commands, and
   configuration or payload snippets in language-tagged fenced code blocks (```` ```lang ````),
   while keeping file references (`file:line`) and variable tables as lists or tables.
+- **Diagrams and folder trees in the main body.** You may include fenced diagram blocks
+  (`mermaid`, `dot`, `graphviz`, `plantuml`, `d2`, `diagram`) and folder-tree blocks
+  (`tree`, `folder`) when they clarify flows or layouts for business readers.
+  - **Diagrams:** prefer a modern, clean visual palette, left-to-right (`LR`) landscape
+    orientation, orthogonal or cleanly routed elbowed connectors instead of tangled straight
+    diagonal arrows, and plain-language node labels.
+  - **Folder trees:** write `tree` or `folder` blocks with clear box-drawing hierarchy
+    (`├──`, `└──`, `│`), icons (`📁`, `📄`), and a short plain-language role description next
+    to each folder or file.
 - **Keep the product's own vocabulary** exactly as users see it, on screen or in the
   tool's output, and explain each term once. If the screen has a typo, write the word correctly in prose and note the
   on-screen spelling in the limits section.
@@ -136,9 +145,11 @@ thing in every row.
 ## Step 3b: Reader check
 
 First run `python3 -I scripts/lint-doc.py <file.md>` (add `--external` for an external
-audience). It finds, for certain: placeholders left in the front matter, em dashes, code
-blocks and file paths in the body, emoji in headings, secret shapes, a missing appendix
-opener or fixed section, filler words, long sentences and paragraphs. Fix every `ERROR`
+audience). It finds, for certain: placeholders left in the front matter, em dashes,
+programming code blocks and bare file paths in the body (while permitting `mermaid`, `dot`,
+`graphviz`, `plantuml`, `d2`, `diagram`, `tree`, and `folder` fences), emoji in headings,
+secret shapes across all lines including diagrams and trees, a missing appendix opener or
+fixed section, filler words, long sentences and paragraphs. Fix every `ERROR`
 and run it again until it prints `✓`. Treat each `WARN` as a prompt to look, not an order.
 The script cannot judge the four questions below: that part stays with you.
 
@@ -200,8 +211,9 @@ Rules for the check itself:
 - Never copy secrets, tokens, API keys, internal hostnames, IP addresses or ports into a
   document, even when they sit in plain source code. Describe them generically ("the
   internal data server").
-- Images: png or jpg, relative path, inside the document's own folder. The converter
-  refuses anything else.
+- Images: valid, non-corrupted png or jpg, relative path, inside the document's own folder.
+  The converter rejects corrupted, external, or symlinked images (exit 3) and scales
+  oversized images proportionally to fit printable page bounds.
 
 ## Step 5: Save
 
@@ -217,10 +229,13 @@ Rules for the check itself:
    same topic: update it; different topic: suffix `-v2`. Say which.
 3. DOCX: run the converter. It refuses to overwrite an existing `.docx` (exit 2), because
    the user may have edited it in Word. Then ask: overwrite with `--force`, save as `-v2`,
-   or keep the existing file. Never pass `--force` unasked. The converter also verifies
-   table-of-contents page numbers after conversion and exits 4 if any entry is empty,
-   out of order, or missing a heading bookmark (skipped when the document has no Level 1
-   or Level 2 headings). If `pandoc` or `python3` is
+   or keep the existing file. Never pass `--force` unasked. The converter adds hierarchical
+   decimal numbering (`1`, `1.1`, `1.1.1`) to Level 1–3 headings in the DOCX while leaving
+   Markdown headings and the Technical Appendix (plus its subheadings) unnumbered, renders
+   `mermaid` (`mmdc`) and `dot`/`graphviz` (`dot`) blocks to landscape orthogonal PNGs when
+   installed (warning and falling back to a styled monospace box if missing, or failing with
+   exit 5 on invalid syntax), verifies table-of-contents entries and page numbers (exit 4 on
+   failure; skipped when no Level 1 or 2 heading exists). If `pandoc` or `python3` is
    missing, leave the `.md` in place and tell the user what to install.
 4. Add or update the row in the index with `python3 -I scripts/update-index.py <docs>
    <file.md> --readers "<readers>" --status draft|docx|manual`. It writes the row in the
@@ -241,9 +256,13 @@ Rules for the check itself:
 ## Style template
 
 The look comes from the style template in the Step 0 table: styles, header, footer and
-page setup, not its page content. Fenced code blocks render as a light-grey shaded,
-thin-bordered Consolas 9 pt box (preserving syntax colors and leaving inline code plain)
-unless the active template already defines a `SourceCode` paragraph style. The cover is
+page setup, not its page content. Fenced code blocks, `tree`/`folder` blocks, and
+fallback or text diagram blocks (`plantuml`, `d2`, `diagram`) render as a light-grey
+shaded, thin-bordered, single-spaced Consolas 9 pt box (preserving syntax colors and
+leaving inline code plain) unless the active template already defines a `SourceCode`
+paragraph style. Level 1–3 headings receive automatic decimal numbers in DOCX (`1`, `1.1`,
+`1.1.1`) and Level 1–2 entries appear numbered in the Table of Contents, while the Technical
+Appendix stays unnumbered. The cover is
 built from front matter (`organization`,
 `prepared_for`, `version`, `status`, `reviewer`, one line each); `cover: false` turns it
 off. After a template change, regenerate only documents that were never edited by hand.

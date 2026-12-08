@@ -14,6 +14,19 @@ material: it shows the prose being written or checked.
 - Analogies that work for flows: loket, papan informasi, arsip, kurir.
 - A useful small table: "Informasi yang tampil · Sumber data · Seberapa sering diperbarui".
 
+## Diagram dan struktur folder
+
+- **Diagram alur** (`mermaid`, `dot`): gunakan palet modern yang bersih, orientasi lanskap
+  kiri-ke-kanan (`LR`), panah siku ortogonal (bukan garis diagonal kusut), dan label
+  berbahasa sehari-hari.
+- **Struktur folder** (`tree`, `folder`): gabungkan garis hierarki (`├──`, `└──`, `│`),
+  ikon (`📁`, `📄`), serta penjelasan peran singkat di sebelah setiap folder atau berkas:
+
+```tree
+├── 📁 pages/         # Layar yang dibuka pengguna di peramban
+└── 📄 config.json    # Pengaturan umum aplikasi
+```
+
 ## Fixed strings
 
 | Use | Text |
