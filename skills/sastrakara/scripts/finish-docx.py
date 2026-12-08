@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""finish-docx.py: add to a pandoc DOCX cover, page-numbered TOC, and code-block box.
+"""finish-docx.py: add to a pandoc DOCX cover, numbered headings/TOC, image fit, and code-block box.
 
 Usage: finish-docx.py <pandoc.docx> <source.md> <output.docx> [--template <file.docx>]
 
@@ -7,10 +7,14 @@ Usage: finish-docx.py <pandoc.docx> <source.md> <output.docx> [--template <file.
     template's Title and Subtitle styles). The author and date lines are replaced by
     the organisation, the recipient and a small version table, then a page break.
     Set `cover: false` in the front matter to keep pandoc's plain title block.
+  * Section numbering. Level 1 to 3 headings get hierarchical decimal numbers
+    (`1`, `1.1`, `1.1.1`), excluding the Technical Appendix and its subheadings.
   * Table of contents. pandoc writes an empty field that only Word can fill. This
     script writes the entries itself, each one a link to its heading with an
     estimated page number (standard library only) so the list is readable in any
     viewer. Word refreshes the exact page numbers when the file is opened.
+  * Image fit. Embedded images are checked and oversized ones are scaled down
+    proportionally to fit within the template's printable text width and height.
   * Code blocks. Fenced code blocks (`SourceCode`) get a light-grey shaded,
     thin-bordered, single-spaced Consolas 9 pt box (preserving syntax token colors
     and leaving inline code plain) unless `--template` already defines `SourceCode`.
@@ -22,11 +26,24 @@ Front-matter keys read here: title, subtitle, author, date, lang, organization,
 prepared_for, version, status, reviewer, cover.
 """
 import argparse
+import importlib.util
 import os
+import posixpath
 import re
 import sys
 import zipfile
 from html import escape, unescape
+
+
+def _load_image_parser():
+    path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "check-images.py")
+    spec = importlib.util.spec_from_file_location("check_images", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.parse_image_dimensions
+
+
+parse_image_dimensions = _load_image_parser()
 
 LABELS = {
     "id": {
@@ -354,6 +371,132 @@ def estimate_heading_pages(document, entry_count, styles, has_cover=True):
     return pages
 
 
+APPENDIX_TITLES = {"lampiran teknis", "technical appendix"}
+
+
+def number_headings(document):
+    """Prepend decimal numbers (1, 1.1, 1.1.1) to Heading1-Heading3 except Technical Appendix."""
+    counts = [0, 0, 0]
+    in_appendix = False
+    appendix_level = None
+
+    def rewrite(match):
+        nonlocal in_appendix, appendix_level
+        level = int(match.group(1))
+        block = match.group(0)
+        title = visible_text(block).strip().lower()
+        if in_appendix and appendix_level is not None and level <= appendix_level:
+            in_appendix = False
+            appendix_level = None
+        if title in APPENDIX_TITLES:
+            in_appendix = True
+            appendix_level = level
+            return block
+        if in_appendix or level > 3:
+            return block
+        if level == 1:
+            counts[0] += 1
+            counts[1] = 0
+            counts[2] = 0
+            prefix = f"{counts[0]} "
+        elif level == 2:
+            if counts[0] == 0:
+                counts[0] = 1
+            counts[1] += 1
+            counts[2] = 0
+            prefix = f"{counts[0]}.{counts[1]} "
+        else:
+            if counts[0] == 0:
+                counts[0] = 1
+            if counts[1] == 0:
+                counts[1] = 1
+            counts[2] += 1
+            prefix = f"{counts[0]}.{counts[1]}.{counts[2]} "
+        run = f'<w:r><w:t xml:space="preserve">{prefix}</w:t></w:r>'
+        return re.sub(r"(</w:pPr>)", r"\1" + run, block, count=1)
+
+    return re.sub(
+        r'<w:p>\s*<w:pPr>\s*<w:pStyle w:val="Heading([1-6])"\s*/>.*?</w:p>',
+        rewrite,
+        document,
+        flags=re.S,
+    )
+
+
+def read_image_rels(parts):
+    """Map relationship IDs in word/_rels/document.xml.rels to ZIP member paths."""
+    rels_bytes = parts.get("word/_rels/document.xml.rels")
+    if not rels_bytes:
+        return {}
+    rels_xml = rels_bytes.decode("utf8")
+    mapping = {}
+    for tag in re.findall(r"<Relationship\b[^>]*>", rels_xml):
+        rid = re.search(r'\bId="([^"]+)"', tag)
+        target = re.search(r'\bTarget="([^"]+)"', tag)
+        if rid and target:
+            resolved = posixpath.normpath(posixpath.join("word", target.group(1)))
+            mapping[rid.group(1)] = resolved
+    return mapping
+
+
+def fit_images(document, parts):
+    """Validate embedded images and clamp oversized extents proportionally to printable bounds."""
+    usable_width, usable_height = read_page_geometry(document)
+    max_cx = int(usable_width * 12700)
+    max_cy = int(usable_height * 12700)
+    rels = read_image_rels(parts)
+    dims_cache = {}
+
+    def scale_drawing(match):
+        block = match.group(0)
+        embed = re.search(r'\br:embed="([^"]+)"', block)
+        if not embed:
+            return block
+        media_path = rels.get(embed.group(1))
+        if not media_path or media_path not in parts:
+            return block
+        if media_path not in dims_cache:
+            try:
+                dims_cache[media_path] = parse_image_dimensions(parts[media_path])
+            except ValueError as exc:
+                sys.exit(f"✗ Corrupted or unreadable embedded image ({media_path}): {exc}")
+        px_w, px_h = dims_cache[media_path]
+        extent = re.search(r"<wp:extent\b[^>]*>", block)
+        cx_m = re.search(r'\bcx="(\d+)"', extent.group(0)) if extent else None
+        cy_m = re.search(r'\bcy="(\d+)"', extent.group(0)) if extent else None
+        cx = int(cx_m.group(1)) if cx_m else round(px_w * 914400 / 96)
+        cy = int(cy_m.group(1)) if cy_m else round(px_h * 914400 / 96)
+        if cx <= 0 or cy <= 0:
+            cx = round(px_w * 914400 / 96)
+            cy = round(px_h * 914400 / 96)
+        new_cx = cx
+        new_cy = max(1, round(cx * px_h / px_w))
+        if new_cx > max_cx:
+            scale = max_cx / new_cx
+            new_cx = max_cx
+            new_cy = max(1, round(new_cy * scale))
+        if new_cy > max_cy:
+            scale = max_cy / new_cy
+            new_cy = max_cy
+            new_cx = max(1, round(new_cx * scale))
+        block = re.sub(
+            r"<wp:extent\b[^>]*/>",
+            f'<wp:extent cx="{new_cx}" cy="{new_cy}" />',
+            block,
+            count=1,
+        )
+        block = re.sub(
+            r"(<a:xfrm\b[^>]*>.*?)<a:ext\b[^>]*/>",
+            rf'\1<a:ext cx="{new_cx}" cy="{new_cy}" />',
+            block,
+            count=1,
+            flags=re.S,
+        )
+        return block
+
+    return re.sub(r"<w:drawing>.*?</w:drawing>", scale_drawing, document, flags=re.S)
+
+
 def build_table_of_contents(document, styles="", has_cover=True):
     """Bookmark every Heading 1/2 and replace pandoc's empty TOC field with real entries."""
     if "<w:sdt>" not in document:
@@ -514,6 +657,8 @@ def main():
         document = build_cover(document, meta, labels)
     if not template_defines_source_code(template_path):
         document = style_code_blocks(document)
+    document = number_headings(document)
+    document = fit_images(document, parts)
     document = build_table_of_contents(document, styles, has_cover=has_cover)
     parts["word/document.xml"] = document.encode("utf8")
 

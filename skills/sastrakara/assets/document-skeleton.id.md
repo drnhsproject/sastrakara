@@ -31,6 +31,9 @@ perumpamaan sehari-hari, misalnya: *"Halaman ini seperti papan informasi di
 lobi kantor. Siapa pun bisa melihat, tetapi tidak ada yang bisa mengubah isinya
 dari sana."*
 
+Jika membantu pembaca, sertakan diagram Mermaid lanskap kiri-ke-kanan berpanah
+ortogonal atau bagan pohon folder berikon.
+
 # Cara Kerjanya
 
 Uraikan langkah demi langkah, dari sudut pandang pengguna.

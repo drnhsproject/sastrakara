@@ -14,6 +14,19 @@ language that has no reference file of its own.
 - Analogies that work for flows: a service counter, a notice board, a filing cabinet, a courier.
 - A useful small table: "Information shown · Data source · How often it is updated".
 
+## Diagrams and folder trees
+
+- **Flow diagrams** (`mermaid`, `dot`): use a modern palette, left-to-right (`LR`) landscape
+  orientation, orthogonal elbowed connectors instead of tangled diagonal lines, and short
+  plain-language labels.
+- **Folder trees** (`tree`, `folder`): pair box-drawing lines (`├──`, `└──`, `│`) with
+  icons (`📁`, `📄`) and a brief plain-language role beside each item:
+
+```tree
+├── 📁 pages/         # Screens the user opens in the browser
+└── 📄 config.json    # General application settings
+```
+
 ## Fixed strings
 
 | Use | Text |

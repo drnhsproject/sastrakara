@@ -31,6 +31,9 @@ comparison is welcome, for example: *"This page is like the notice board in
 the office lobby. Anyone can read it, but nobody can change what is on it from
 there."*
 
+If helpful, add a left-to-right Mermaid diagram with elbowed arrows or an
+icon-annotated folder tree block.
+
 # How It Works
 
 Go step by step, from the user's point of view.

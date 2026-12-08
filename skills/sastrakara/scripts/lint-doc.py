@@ -51,6 +51,18 @@ SECRETS = [
 ]
 EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿⭐⬆✅❌]")
 ABBREVIATION = re.compile(r"\b(e\.g|i\.e|etc|mis|dll|dst|dsb|vs|no|hlm)\.", re.I)
+ALLOWED_BODY_FENCES = {"mermaid", "dot", "graphviz", "plantuml", "d2", "diagram", "tree", "folder"}
+
+
+def parse_fence_tag(info):
+    """Extract the lowercase language/type tag from an opening fence info string."""
+    info = info.strip()
+    if not info:
+        return ""
+    attr = re.match(r"^\{\s*\.([A-Za-z0-9_-]+)", info)
+    if attr:
+        return attr.group(1).lower()
+    return info.split()[0].lower()
 
 
 def main():
@@ -93,15 +105,25 @@ def main():
     # Split the body into regions: body for business readers, appendix, fences.
     appendix_at = None
     in_fence = False
+    fence_ticks = 0
+    fence_kind = "fence"
     region = []
     for index in range(body_start, len(lines)):
         line = lines[index]
-        if line.lstrip().startswith("```"):
-            in_fence = not in_fence
-            region.append("fence")
+        fence_match = re.match(r"^\s*(`{3,})(.*)$", line)
+        if fence_match and not in_fence:
+            in_fence = True
+            fence_ticks = len(fence_match.group(1))
+            tag = parse_fence_tag(fence_match.group(2))
+            fence_kind = "allowed_fence" if tag in ALLOWED_BODY_FENCES else "fence"
+            region.append(fence_kind)
             continue
         if in_fence:
-            region.append("fence")
+            region.append(fence_kind)
+            if fence_match and len(fence_match.group(1)) >= fence_ticks and not fence_match.group(2).strip():
+                in_fence = False
+                fence_ticks = 0
+                fence_kind = "fence"
             continue
         heading = re.match(r"^#{1,6}\s+(.*?)\s*#*$", line)
         if heading and heading.group(1).strip().lower() == text["appendix"].lower():
@@ -158,7 +180,8 @@ def main():
     for position, line in enumerate(lines[body_start:]):
         number = position + 1 + offset
         kind = region[position]
-        if kind == "fence":
+        if kind in ("fence", "allowed_fence"):
+            close_paragraph()
             continue
         heading = re.match(r"^(#{1,6})\s+(.*?)\s*#*$", line)
         if heading:

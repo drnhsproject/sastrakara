@@ -76,6 +76,9 @@ No other skill is needed. Everything the skill uses is in its own folder.
 - Markdown output: none.
 - DOCX output: [pandoc](https://pandoc.org/installing.html), Python 3 (standard
   library only) and bash. On Windows, run it from Git Bash or WSL.
+- Optional diagram rendering: `mmdc` (Mermaid CLI) and `dot` (Graphviz) render
+  `mermaid` and `dot`/`graphviz` fenced blocks into landscape, orthogonal-arrow
+  PNGs; when missing, conversion warns and renders styled monospace boxes.
 
 ## Where documents go
 
@@ -127,10 +130,16 @@ field on one line: the cover reads simple `key: value` lines, not multi-line YAM
 labels are in Indonesian or English according to `lang`; other languages get
 English labels.
 
-Generated DOCX files carry estimated right-aligned page numbers in the table of
-contents so they are readable in any viewer, verified automatically after
-conversion (`check-toc.py`, exit 4 on failure). When Word opens a generated file
-it may ask to update fields. Answer yes: that refreshes the exact page numbers.
+Generated DOCX files carry automatic hierarchical decimal section numbers
+(`1`, `1.1`, `1.1.1`) on Level 1–3 headings while keeping Markdown source and
+the Technical Appendix unnumbered, plus estimated right-aligned page numbers
+in the Level 1–2 table of contents (`check-toc.py`, exit 4 on failure). Images
+are checked for corruption (`check-images.py`, exit 3) and oversized graphics
+are scaled proportionally to fit printable page bounds. `tree`/`folder` blocks
+and unrendered diagram fences appear inside shaded, single-spaced monospace
+boxes, while invalid syntax passed to an installed `mmdc` or `dot` renderer
+aborts conversion with exit 5. When Word opens a generated file it may ask to
+update fields. Answer yes: that refreshes the exact page numbers.
 
 ## Layout
 
@@ -139,8 +148,8 @@ skills/sastrakara/
   SKILL.md       flow, accuracy guard, reader check
   references/    voice-id.md, voice-en.md: phrasing, fixed strings, check examples
   assets/        document-skeleton.id.md, document-skeleton.en.md, reference.docx
-  scripts/       md-to-docx.sh, check-images.py, check-toc.py, finish-docx.py,
-                 settle-facts.py, lint-doc.py, update-index.py
+  scripts/       md-to-docx.sh, check-images.py, render-diagrams.py, check-toc.py,
+                 finish-docx.py, settle-facts.py, lint-doc.py, update-index.py
 ```
 
 ## What has and has not been tested
