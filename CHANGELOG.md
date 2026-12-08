@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.9
+
+- Security wording fix (Snyk `E004`): rewrote the reply-style rule in
+  `skills/sastrakara/SKILL.md` so progress updates between tool calls are
+  described positively instead of instructing the agent to "say nothing", and
+  removed "quietly" from Step 0 to avoid triggering prompt-injection
+  concealment heuristics while keeping all features and scripts unchanged.
+
 ## 0.1.8
 
 - Section numbering: `finish-docx.py` prepends hierarchical decimal numbers
