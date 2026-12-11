@@ -4,7 +4,7 @@
 Usage: settle-facts.py [--out <folder>] [--lang <code>]   (run inside the project)
 
 Prints one `key: value` line per fact: docs, docs_candidates, lang, lang_source,
-skeleton, template, commit, dirty. Read only. Standard library only.
+skeleton, template, template_dir, folders, glossary, commit, dirty. Read only. Standard library only.
 """
 import os
 import re
@@ -13,6 +13,11 @@ import sys
 
 SKIP = {"node_modules", ".git", "dist", "build", "vendor", "__pycache__"}
 SKILL = os.path.realpath(os.path.join(os.path.dirname(__file__), ".."))
+FOLDERS = {
+    "id": "fitur, operasional, panduan, sumber-data, teknis",
+    "en": "features, operations, guides, data-sources, technical",
+}
+GLOSSARY = {"id": "glosarium.md", "en": "glossary.md"}
 
 
 def git(*args):
@@ -96,6 +101,11 @@ def main():
     project_template = os.path.join(base, "_template", "reference.docx")
     print("template: " + (project_template if os.path.isfile(project_template)
           else os.path.join(SKILL, "assets", "reference.docx")))
+    state = ("ASK" if docs == "ASK" else
+             "present" if os.path.isdir(os.path.join(base, "_template")) else "missing")
+    print(f"template_dir: {state}")
+    print(f"folders: {FOLDERS[code]}")
+    print(f"glossary: {GLOSSARY[code]}")
     print("voice: " + os.path.join(SKILL, "references", f"voice-{code}.md"))
     print(f"commit: {git('rev-parse', '--short', 'HEAD') or '-'}")
     dirty = [line[3:] for line in git("status", "--porcelain").splitlines()]

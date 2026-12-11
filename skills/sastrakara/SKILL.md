@@ -64,8 +64,10 @@ answers need you: `docs: ASK` (several indexes found, ask which) and `lang: UNKN
 
 | What | Where |
 |---|---|
-| Documents | `<docs>/<topic-folder>/<kebab-name>.md` (and `.docx` beside it). Reuse a folder that already exists in `<docs>` when one fits; otherwise pick a short kebab-case name for the subject area. Folder and file names are in the document language. |
+| Documents | `<docs>/<topic-folder>/<kebab-name>.md` (and `.docx` beside it). Reuse a folder that already exists in `<docs>` when one fits; otherwise use the matching default folder printed as `folders` by the script (features, operations, guides, data sources, technical); a topic that fits none gets a short new kebab-case name. Folder and file names are in the document language. |
+| Glossary | `<docs>/<glossary>` (the `glossary` fact). Created when the first key term is added, never empty. Add each new key term once; do not list a term that is already there. |
 | Index | `<docs>/README.md`, one row per document, marked `<!-- sastrakara-index -->` |
+| Template folder | `<docs>/_template/`. When `template_dir` is `missing` and the user gave no template (no `--template`, no project template), run `python3 -I scripts/init-template.py <docs> --lang <lang>` once before the first write. It never overwrites; it copies nothing when the folder exists. |
 | Content skeleton | `<docs>/_template/document-skeleton.md` if the project has one, else `assets/document-skeleton.<lang>.md` |
 | Style template | `<docs>/_template/reference.docx` if the project has one, else the standard `assets/reference.docx`. The converter finds it by itself. |
 | Converter | `bash scripts/md-to-docx.sh <file.md> [--force] [--template <file.docx>]` |
@@ -217,7 +219,7 @@ Rules for the check itself:
 
 ## Step 5: Save
 
-1. Write `<docs>/<topic-folder>/<kebab-name>.md` with the skeleton's front matter. `date` is
+1. If the Step 0 table calls for it, run `init-template.py` first. Then write `<docs>/<topic-folder>/<kebab-name>.md` with the skeleton's front matter. `date` is
    today's date in long form in the document language. `author`, `organization`,
    `prepared_for` and `reviewer` come from the user, the project rules or the existing
    documents in `<docs>`; otherwise leave them empty, never with the skeleton's placeholder
@@ -271,16 +273,16 @@ off. After a template change, regenerate only documents that were never edited b
 
 Offered when the user asks for "all" or "everything". Propose only the documents this
 project can support (a library has no screens; a tool that shows no data has no data
-journey), with document and folder names in the document language, and write one at a
+journey), with document and folder names in the document language (the table shows the English default folders; use the `folders` fact for the other language), and write one at a
 time, confirming each:
 
 | # | Document | Folder | Usual sources |
 |---|---|---|---|
-| 1 | System overview | `overview/` | README, architecture notes, routes |
+| 1 | System overview | `guides/` | README, architecture notes, routes |
 | 2 | Features and screens | `features/` | pages, on-screen copy |
-| 3 | Data sources and integrations | `data/` | data access and integration code |
-| 4 | The journey of data from source to screen | `data/` | one flow followed end to end |
-| 5 | Key terms (glossary) | `overview/` | domain types, on-screen copy |
+| 3 | Data sources and integrations | `data-sources/` | data access and integration code |
+| 4 | The journey of data from source to screen | `data-sources/` | one flow followed end to end |
+| 5 | Key terms (glossary) | top level of `<docs>` | domain types, on-screen copy |
 | 6 | Operations guide (running and deploying) | `operations/` | manifests, deploy scripts |
 
 ## Never

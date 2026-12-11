@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.10
+
+- Default template modelled on the reference documentation set: new
+  `scripts/init-template.py` copies the skeleton, `reference.docx` and a short
+  readme into `<docs>/_template/` once, never overwriting. `settle-facts.py`
+  prints `template_dir`, `folders` and `glossary`. Default topic folders
+  (`features`, `operations`, `guides`, `data-sources`, `technical`; Indonesian
+  names too) and a glossary document are documented in `SKILL.md`.
+
 ## 0.1.9
 
 - Security wording fix (Snyk `E004`): rewrote the reply-style rule in
