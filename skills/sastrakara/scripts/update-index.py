@@ -73,7 +73,11 @@ def main():
     link = os.path.relpath(os.path.realpath(document), docs).replace(os.sep, "/")
     if link.startswith(".."):
         sys.exit(f"✗ the document is outside the docs folder: {document}")
-    fmt = "MD" if status == "draft" else "MD, DOCX"
+    # Formats come from the files beside the document; a docx status always lists DOCX.
+    stem = os.path.splitext(document)[0]
+    formats = ["MD"] + [name for name, ext in (("DOCX", ".docx"), ("PDF", ".pdf"), ("PPTX", ".pptx"))
+                        if os.path.isfile(stem + ext) or (name == "DOCX" and status != "draft")]
+    fmt = ", ".join(formats)
     row = "| " + " | ".join([f"[{cell(meta['title'])}]({link})", cell(readers),
                              cell(meta.get("date", "")), fmt, words["status"][status]]) + " |"
 

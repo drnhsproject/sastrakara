@@ -13,7 +13,11 @@ treatise) and *kāra* (maker). It means the document maker.
 /sastrakara the checkout flow              asks: Markdown first, or straight to DOCX
 /sastrakara the checkout flow --md         Markdown only, for review
 /sastrakara the checkout flow --docx       Markdown and DOCX
+/sastrakara the checkout flow --pdf        Markdown and PDF
 /sastrakara docx docs/features/checkout.md convert an existing document
+/sastrakara pdf docs/features/checkout.md  make a PDF of an existing document
+/sastrakara the checkout flow --slides     Markdown and a slide deck (you review the slides first)
+/sastrakara slides docs/features/checkout.md  make a slide deck of an existing document
 /sastrakara all                            propose a document set for the project
 ```
 
@@ -92,7 +96,7 @@ the index is appended as a section.
 With no template in the project, the standard one in
 `skills/sastrakara/assets/reference.docx` is used (A4, page number in the
 footer). On the first document, the skill also copies the default template
-folder (skeleton, `reference.docx`, a short readme) to `<docs>/_template/` once;
+folder (skeleton, `reference.docx`, `reference.pptx`, a short readme) to `<docs>/_template/` once;
 it never overwrites an existing folder. Documents go into the default topic
 folders `features`, `operations`, `guides`, `data-sources` and `technical`
 (`fitur`, `operasional`, `panduan`, `sumber-data`, `teknis` in Indonesian).
@@ -152,8 +156,10 @@ skills/sastrakara/
   SKILL.md       flow, accuracy guard, reader check
   references/    voice-id.md, voice-en.md: phrasing, fixed strings, check examples
   assets/        document-skeleton.id.md, document-skeleton.en.md, reference.docx,
+                 pdf-style.css, reference.pptx, slide-themes/,
                  template-readme.id.md, template-readme.en.md
-  scripts/       md-to-docx.sh, check-images.py, render-diagrams.py, check-toc.py,
+  scripts/       md-to-docx.sh, md-to-pdf.sh, pdf-toc.py, md-to-pptx.sh, lint-slides.py,
+                 build-pptx-template.py, find-template.py, check-images.py, render-diagrams.py, check-toc.py,
                  finish-docx.py, settle-facts.py, init-template.py, lint-doc.py,
                  update-index.py
 ```
@@ -210,3 +216,16 @@ Not tested:
 ## License
 
 MIT. See `LICENSE`.
+
+## Slide decks and your own slide template
+
+`--slides` (or `slides <file.md>`) first writes a short `<name>.slides.md` from the
+document: one idea per slide, at most 6 bullets and 60 words. You review it, then
+`md-to-pptx.sh` turns it into `<name>.pptx`. The look comes from
+`<docs>/_template/reference.pptx` (copied from `assets/reference.pptx` with the template
+folder). Open it in PowerPoint, change the slide master and the Title Slide layout, and
+save it under the same name. Or pick a ready look: `skills/sastrakara/assets/slide-themes/` holds
+`blue` (the default), `sage` (soft green, rounded cards, line icons), `teal` (teal and gold) and `coral`
+(forest green and coral). The three card looks carry light line icons; set `icons:` in the slide
+file's front matter (`document`, `data`, `team`, `process` or `secure`) to match the topic. Copy one to `<docs>/_template/reference.pptx`. Rebuild a deck with
+`bash skills/sastrakara/scripts/md-to-pptx.sh <name>.slides.md --force`.

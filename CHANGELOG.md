@@ -1,6 +1,23 @@
 # Changelog
 
-## 0.1.10
+## 0.2.0
+
+- PDF export: `pdf <file.md>` and `--pdf` turn a document into a PDF with
+  numbered headings and a table of contents with page numbers, using Chrome or
+  Edge headless (or WeasyPrint) on macOS, Windows and Linux. An existing PDF is
+  never overwritten without `--force`.
+- Slides: `slides <file.md>` and `--slides` first write a short `<name>.slides.md`
+  for review, then `md-to-pptx.sh` checks it with `lint-slides.py` and builds a
+  `.pptx` with pandoc. Four themes in `assets/slide-themes/` (`blue` default,
+  `sage`, `teal`, `coral`), five line-icon sets chosen by `icons:` in the slide
+  file or `--icons`, and a project `_template/reference.pptx` wins over the
+  default. `pptx-icons.py` swaps the icons of a finished deck.
+- The index Format column lists the files that exist (MD, DOCX, PDF, PPTX).
+- Fix: `md-to-docx.sh` no longer aborts on macOS bash 3.2 when a document sets
+  its own `toc-title`.
+- Includes the unreleased default template work below.
+
+### Default template
 
 - Default template modelled on the reference documentation set: new
   `scripts/init-template.py` copies the skeleton, `reference.docx` and a short

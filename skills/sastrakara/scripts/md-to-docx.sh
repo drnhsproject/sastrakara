@@ -138,7 +138,7 @@ pandoc \
   --reference-doc="$REFERENCE_DOCX" \
   --resource-path="$WORK_TEMP:$SOURCE_DIRECTORY" \
   --toc --toc-depth=2 \
-  "${TOC_TITLE_ARGUMENTS[@]}" \
+  ${TOC_TITLE_ARGUMENTS[@]+"${TOC_TITLE_ARGUMENTS[@]}"} \
   --output "$PANDOC_TEMP" \
   -- "$RENDERED_MARKDOWN"
 

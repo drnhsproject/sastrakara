@@ -4,7 +4,7 @@
 Usage: init-template.py <docs-folder> [--lang id|en]
 
 Creates <docs-folder>/_template with the default content skeleton, the default
-style template and a short readme. If <docs-folder>/_template already exists,
+style templates and a short readme. If <docs-folder>/_template already exists,
 nothing is copied or overwritten. Standard library only.
 """
 import os
@@ -41,6 +41,7 @@ def main():
     pairs = [
         (f"document-skeleton.{code}.md", "document-skeleton.md"),
         ("reference.docx", "reference.docx"),
+        ("reference.pptx", "reference.pptx"),
         (f"template-readme.{code}.md", "README.md"),
     ]
     try:
