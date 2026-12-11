@@ -1,5 +1,17 @@
 # Changelog of Fixes
 
+### Fix #5 — `md-to-docx.sh` aborted on macOS when a document set its own `toc-title`: empty array unbound under `set -u`
+| | |
+|---|---|
+| Date | 2026-12-11 |
+| Files | `skills/sastrakara/scripts/md-to-docx.sh`, `tests/test_md_to_docx.py` |
+| Problem | Converting a document whose front matter has `toc-title:` stopped with `TOC_TITLE_ARGUMENTS[@]: unbound variable` and wrote no `.docx`, on the macOS system bash 3.2. |
+| Root cause | `TOC_TITLE_ARGUMENTS=()` stays empty when the document sets `toc-title`; bash 3.2 treats an empty array as unset, so `"${TOC_TITLE_ARGUMENTS[@]}"` fails under `set -u`. The same pattern was found in `md-to-pdf.sh` during review (QA of FEAT-002) and fixed there first. |
+| Fix | Expand it as `${TOC_TITLE_ARGUMENTS[@]+"${TOC_TITLE_ARGUMENTS[@]}"}` (`md-to-docx.sh:141`). |
+| Verification | New test `tests.test_md_to_docx` under `/bin/bash`: fails on the old script ("unbound variable"), passes on the new one; full suite 54/54 OK. |
+| Lesson | Never expand a possibly empty array with a bare `"${a[@]}"` in scripts that run under `set -u` on macOS; use the `+` form. |
+| Log keywords | `unbound variable TOC_TITLE_ARGUMENTS toc-title bash 3.2` |
+
 ### Fix #4 — Snyk `E004` flagged `sastrakara` as HIGH/CRITICAL risk: reply-style instruction told the agent to "say nothing between tool calls"
 | | |
 |---|---|
