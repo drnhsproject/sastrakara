@@ -7,6 +7,7 @@ copied once when the first document was created, and you may edit them.
 |---|---|
 | `document-skeleton.md` | **Content** template: the section order every document follows. |
 | `reference.docx` | **Look** template for Word: fonts, heading colour, tables and page numbers. |
+| `reference.pptx` | **Look** template for slide decks: colours, fonts, title slide and the bar on content slides. |
 
 ## Replacing them with a company template
 
@@ -17,3 +18,12 @@ copied once when the first document was created, and you may edit them.
 3. Rebuild any DOCX that was never edited by hand with `md-to-docx.sh <file.md> --force`.
 
 A custom cover page (logo, title box) does not travel through `reference.docx`.
+
+## Slide template
+
+Three ready looks are in the skill's `assets/slide-themes/` folder: `blue`, `sage`, `teal` and `coral`.
+Copy one over `reference.pptx` here to switch.
+
+To use your own slide look, open `reference.pptx` in PowerPoint, change the slide master and
+the Title Slide layout (colours, fonts, logo), save it under the same name, then rebuild a deck
+with `md-to-pptx.sh <name>.slides.md --force`.
