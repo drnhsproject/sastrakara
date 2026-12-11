@@ -91,7 +91,11 @@ the index is appended as a section.
 
 With no template in the project, the standard one in
 `skills/sastrakara/assets/reference.docx` is used (A4, page number in the
-footer).
+footer). On the first document, the skill also copies the default template
+folder (skeleton, `reference.docx`, a short readme) to `<docs>/_template/` once;
+it never overwrites an existing folder. Documents go into the default topic
+folders `features`, `operations`, `guides`, `data-sources` and `technical`
+(`fitur`, `operasional`, `panduan`, `sumber-data`, `teknis` in Indonesian).
 
 To use your organisation's look:
 
@@ -147,9 +151,11 @@ update fields. Answer yes: that refreshes the exact page numbers.
 skills/sastrakara/
   SKILL.md       flow, accuracy guard, reader check
   references/    voice-id.md, voice-en.md: phrasing, fixed strings, check examples
-  assets/        document-skeleton.id.md, document-skeleton.en.md, reference.docx
+  assets/        document-skeleton.id.md, document-skeleton.en.md, reference.docx,
+                 template-readme.id.md, template-readme.en.md
   scripts/       md-to-docx.sh, check-images.py, render-diagrams.py, check-toc.py,
-                 finish-docx.py, settle-facts.py, lint-doc.py, update-index.py
+                 finish-docx.py, settle-facts.py, init-template.py, lint-doc.py,
+                 update-index.py
 ```
 
 ## What has and has not been tested
